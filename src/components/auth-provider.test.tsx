@@ -53,6 +53,20 @@ describe('reconciled auth provider', () => {
     expect(mocks.getSession).not.toHaveBeenCalled();
   });
 
+  it('refreshes the session when a server-side login dispatches the auth event', async () => {
+    render(<AuthProvider><State /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('ready:anonymous')).toBeInTheDocument());
+
+    const session: Session = {
+      access_token: 'unit-access-token', refresh_token: 'unit-refresh-token',
+      token_type: 'bearer', expires_in: 3600,
+      user: { id: 'unit-user', app_metadata: {}, user_metadata: {}, aud: 'authenticated', created_at: '' },
+    };
+    mocks.getSession.mockResolvedValue({ data: { session } });
+    act(() => window.dispatchEvent(new Event('ddna:auth-session-changed')));
+    await waitFor(() => expect(screen.getByText('ready:unit-user')).toBeInTheDocument());
+  });
+
   it('keeps the newer main behavior that clears a session on SIGNED_OUT', async () => {
     const session: Session = {
       access_token: 'unit-access-token', refresh_token: 'unit-refresh-token',

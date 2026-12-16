@@ -2,7 +2,8 @@
 
 import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { getBrowserClient } from '@/lib/supabase';
+import { dashboardPath } from '@/lib/app-path';
+import { AUTH_SESSION_EVENT } from '@/components/auth-provider';
 import { sanitizeRedirectUrl } from '@/lib/redirect';
 import { Shield, AlertCircle, Loader2 } from 'lucide-react';
 
@@ -24,30 +25,28 @@ function LoginForm() {
     setLoading(true);
 
     try {
-      // Use shared browser client singleton — no new instance created
-      const supabase = getBrowserClient();
-
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
+      // The server route owns the sign-in: it rate-limits by IP and writes the
+      // rotated Supabase session cookies into the response.
+      const response = await fetch(dashboardPath('/api/auth/login'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, password }),
       });
+      const payload: unknown = await response.json().catch(() => null);
 
-      if (authError) {
-        // Map known Supabase auth errors to user-friendly Spanish messages
-        if (authError.message.toLowerCase().includes('invalid login credentials')) {
-          setError('Credenciales inválidas. Verificá tu email y contraseña.');
-        } else if (authError.message.toLowerCase().includes('email not confirmed')) {
-          setError('Email no confirmado. Revisá tu bandeja de entrada.');
-        } else {
-          setError(authError.message);
-        }
+      if (!response.ok) {
+        const message =
+          payload && typeof payload === 'object' && 'error' in payload
+            ? (payload as { error: unknown }).error
+            : null;
+        setError(typeof message === 'string' ? message : 'Error de conexión. Intentá de nuevo.');
         setLoading(false);
         return;
       }
 
-      // Success — refresh server components so they pick up the new session
-      // cookie, then navigate. Reset the button state first so it can never stay
-      // frozen even if navigation stalls or bounces off the auth proxy.
+      // The browser Supabase client does not observe cookies written by the
+      // server route, so tell AuthProvider to re-read the session explicitly.
+      window.dispatchEvent(new Event(AUTH_SESSION_EVENT));
       router.refresh();
       setLoading(false);
       router.push(redirect);

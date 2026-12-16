@@ -14,6 +14,16 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/observatorio');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://unit.invalid');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'unit-public-placeholder');
+  vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'unit-service-placeholder');
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const rows = url.includes('user_roles')
+      ? [{ role_id: 1, roles: { name: 'admin' } }]
+      : url.includes('user_permissions')
+        ? []
+        : [{ route: '/admin', can_view: true, can_edit: true }];
+    return new Response(JSON.stringify(rows), { status: 200 });
+  }));
   vi.mocked(getAuthSettings).mockResolvedValue({
     enabled: true,
     protected_routes: ['/admin'],
@@ -25,6 +35,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.resetModules();
 });
 
@@ -123,5 +134,28 @@ describe('auth proxy behind /observatorio', () => {
     expect(response.status).toBe(503);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(createServerClient).not.toHaveBeenCalled();
+  });
+
+  it('denies a governed route when the RBAC read fails', async () => {
+    getUser.mockResolvedValue({ data: { user: { id: 'unit-user' } } });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('PostgREST down')));
+    const { authProxy } = await import('./auth-proxy');
+    const response = await authProxy(adminRequest());
+    expect(response.status).toBe(403);
+    expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('keeps a route outside the permission matrix reachable when RBAC fails', async () => {
+    getUser.mockResolvedValue({ data: { user: { id: 'unit-user' } } });
+    vi.mocked(getAuthSettings).mockResolvedValue({
+      enabled: true,
+      protected_routes: ['/informes'],
+      degraded: false,
+    });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('PostgREST down')));
+    const { authProxy } = await import('./auth-proxy');
+    const response = await authProxy(requestFor('/informes'));
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('x-middleware-next')).toBe('1');
   });
 });

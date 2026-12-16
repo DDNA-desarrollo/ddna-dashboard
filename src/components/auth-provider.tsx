@@ -12,6 +12,9 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
 }
 
+/** Event fired after a server-side sign-in establishes fresh session cookies. */
+export const AUTH_SESSION_EVENT = 'ddna:auth-session-changed';
+
 const AuthContext = createContext<AuthContextValue>({
   session: null,
   user: null,
@@ -46,14 +49,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let mounted = true;
 
-    // Hydrate initial session from cookies (SSR middleware may have set them)
-    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
-      if (mounted) {
-        setSession(initialSession);
-        setUser(initialSession?.user ?? null);
+    // Hydrate initial session from cookies (SSR middleware may have set them).
+    // The same routine is reused when a server-side login (password or OAuth
+    // callback) writes cookies without going through this browser client.
+    const hydrateSession = () => {
+      supabase.auth.getSession().then(({ data: { session: current } }) => {
+        if (!mounted) return;
+        setSession(current);
+        setUser(current?.user ?? null);
         setLoading(false);
-      }
-    });
+      });
+    };
+    hydrateSession();
+    window.addEventListener(AUTH_SESSION_EVENT, hydrateSession);
 
     // Subscribe to auth state changes (login, logout, token refresh)
     const {
@@ -89,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       mounted = false;
+      window.removeEventListener(AUTH_SESSION_EVENT, hydrateSession);
       subscription.unsubscribe();
     };
   }, [supabase]);
