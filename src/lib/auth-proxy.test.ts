@@ -72,6 +72,20 @@ describe('auth proxy behind /observatorio', () => {
     expect(response.headers.get('x-middleware-next')).toBe('1');
   });
 
+  it('lets the OAuth callback through to exchange its PKCE code', async () => {
+    // Degraded settings protect every route: only the explicit bypass keeps
+    // the callback reachable while the code is exchanged.
+    vi.mocked(getAuthSettings).mockResolvedValue({
+      enabled: true,
+      protected_routes: [],
+      degraded: true,
+    });
+    const { authProxy } = await import('./auth-proxy');
+    const response = await authProxy(requestFor('/auth/callback?code=unit-code'));
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(getUser).not.toHaveBeenCalled();
+  });
+
   it('preserves disabled-auth behavior without contacting the session client', async () => {
     vi.mocked(getAuthSettings).mockResolvedValue({
       enabled: false,

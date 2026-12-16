@@ -4,6 +4,7 @@ import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { dashboardPath } from '@/lib/app-path';
 import { AUTH_SESSION_EVENT } from '@/components/auth-provider';
+import { getBrowserClient } from '@/lib/supabase';
 import { sanitizeRedirectUrl } from '@/lib/redirect';
 import { Shield, AlertCircle, Loader2 } from 'lucide-react';
 
@@ -13,11 +14,17 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = sanitizeRedirectUrl(searchParams.get('redirect'));
+  const oauthError =
+    searchParams.get('error') === 'google'
+      ? 'No se pudo completar el ingreso con Google. Intentá de nuevo.'
+      : '';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
+  const visibleError = error || oauthError;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,12 +63,35 @@ function LoginForm() {
     }
   };
 
+  async function handleGoogle() {
+    setError('');
+    setOauthLoading(true);
+    try {
+      // The browser client stores the PKCE verifier in cookies; the server
+      // callback exchanges the code and writes the resulting session cookies.
+      const { error: oauthError } = await getBrowserClient().auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}${dashboardPath('/auth/callback')}`,
+        },
+      });
+      if (oauthError) {
+        setError(oauthError.message);
+        setOauthLoading(false);
+      }
+    } catch {
+      setError('Error de conexión. Intentá de nuevo.');
+      setOauthLoading(false);
+    }
+  }
+
   return (
+    <>
     <form onSubmit={handleSubmit} className="space-y-5">
-      {error && (
+      {visibleError && (
         <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
           <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-          <span>{error}</span>
+          <span>{visibleError}</span>
         </div>
       )}
 
@@ -112,6 +142,23 @@ function LoginForm() {
         )}
       </button>
     </form>
+
+    <div className="flex items-center gap-3 my-6">
+      <span className="h-px flex-1 bg-gray-200" />
+      <span className="text-xs text-gray-400">o</span>
+      <span className="h-px flex-1 bg-gray-200" />
+    </div>
+
+    <button
+      type="button"
+      onClick={handleGoogle}
+      disabled={oauthLoading || loading}
+      className="w-full py-3 border border-gray-300 bg-white text-navy font-accent font-semibold rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+    >
+      {oauthLoading && <Loader2 className="w-5 h-5 animate-spin" />}
+      Ingresar con Google
+    </button>
+    </>
   );
 }
 
