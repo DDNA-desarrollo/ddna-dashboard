@@ -93,6 +93,29 @@ ON CONFLICT (user_id) DO UPDATE SET role_id = EXCLUDED.role_id;
 | `access_denied` | Google app still in Testing and the email is not a test user |
 | 403 after login | Missing `user_roles` row for the Google user |
 
+## 8. Single work order for DevOps
+
+The dashboard deploy alone is not enough: GoTrue must know about Google first.
+Send both steps as one request, in this order:
+
+1. **Supabase auth config** (sections 2-4): change `API_EXTERNAL_URL`,
+   `SITE_URL` and `ADDITIONAL_REDIRECT_URLS`, load the two Google values from
+   the JSON into `.env`, uncomment the four `GOTRUE_EXTERNAL_GOOGLE_*` lines,
+   force-recreate `auth`, and confirm `"google": true` in
+   `/auth/v1/settings`.
+2. **Dashboard deploy** from the current `main` tip with
+   `NEXT_PUBLIC_BASE_PATH=/observatorio`, using the DevOps-owned
+   `build-dashboard.py` flow. Do not use `deploy.sh`, do not start
+   `ddna-dashboard-app-1`, do not touch ports/DNS/443/Caddy.
+
+Post-deploy acceptance checks:
+
+- `https://ddna.com.ar/observatorio/login` shows the Google button.
+- Password sign-in works and lands inside the dashboard, not WordPress.
+- A Google test user signs in, returns to `/observatorio/` and has a
+  `user_roles` row (otherwise it gets 403).
+- `GET /observatorio/api/health` stays healthy.
+
 ## 7. Separate pending SQL
 
 `supabase/migrations/20261216104726_auth_hardening_rls.sql` is staged but not
