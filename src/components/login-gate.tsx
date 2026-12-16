@@ -29,7 +29,7 @@ async function fetchWithTimeout(url: string, ms = 8000): Promise<Response> {
 }
 
 // Rutas que nunca requieren permiso
-const PUBLIC_ROUTES = ['/login', '/api/'];
+const PUBLIC_ROUTES = ['/login', '/auth/callback', '/api/'];
 
 /**
  * Check if a pathname is under any of the public route prefixes.

@@ -5,6 +5,7 @@ import { getAuthSettings } from '@/lib/auth-settings';
 import { dashboardPath } from '@/lib/app-path';
 import {
   canAccessPath,
+  isGovernedRoute,
   mergePermissions,
   type EffectivePermissions,
 } from '@/lib/rbac-types';
@@ -153,6 +154,7 @@ export async function authProxy(request: NextRequest) {
 
   if (
     pathname.startsWith('/login') ||
+    pathname.startsWith('/auth/callback') ||
     pathname.startsWith('/api/') ||
     pathname.startsWith('/_next')
   ) {
@@ -239,8 +241,15 @@ export async function authProxy(request: NextRequest) {
 
   const permissions = await resolveProxyPermissions(data.user.id);
 
+  // A role/permission read failure must never silently downgrade a governed
+  // route to session-only access: the client LoginGate is not a security
+  // boundary. Routes outside the matrix keep their pre-RBAC behaviour.
+  if (!permissions) {
+    if (isGovernedRoute(pathname)) return deniedResponse(pathname);
+    return supabaseResponse;
+  }
+
   if (
-    permissions &&
     !canAccessPath(permissions.effective, pathname, {
       isAdmin: permissions.roleName === 'admin',
     })

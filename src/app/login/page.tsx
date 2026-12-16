@@ -2,6 +2,8 @@
 
 import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { dashboardPath } from '@/lib/app-path';
+import { AUTH_SESSION_EVENT } from '@/components/auth-provider';
 import { getBrowserClient } from '@/lib/supabase';
 import { sanitizeRedirectUrl } from '@/lib/redirect';
 import { Shield, AlertCircle, Loader2 } from 'lucide-react';
@@ -12,11 +14,17 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = sanitizeRedirectUrl(searchParams.get('redirect'));
+  const oauthError =
+    searchParams.get('error') === 'google'
+      ? 'No se pudo completar el ingreso con Google. Intentá de nuevo.'
+      : '';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
+  const visibleError = error || oauthError;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,30 +32,28 @@ function LoginForm() {
     setLoading(true);
 
     try {
-      // Use shared browser client singleton — no new instance created
-      const supabase = getBrowserClient();
-
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
+      // The server route owns the sign-in: it rate-limits by IP and writes the
+      // rotated Supabase session cookies into the response.
+      const response = await fetch(dashboardPath('/api/auth/login'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, password }),
       });
+      const payload: unknown = await response.json().catch(() => null);
 
-      if (authError) {
-        // Map known Supabase auth errors to user-friendly Spanish messages
-        if (authError.message.toLowerCase().includes('invalid login credentials')) {
-          setError('Credenciales inválidas. Verificá tu email y contraseña.');
-        } else if (authError.message.toLowerCase().includes('email not confirmed')) {
-          setError('Email no confirmado. Revisá tu bandeja de entrada.');
-        } else {
-          setError(authError.message);
-        }
+      if (!response.ok) {
+        const message =
+          payload && typeof payload === 'object' && 'error' in payload
+            ? (payload as { error: unknown }).error
+            : null;
+        setError(typeof message === 'string' ? message : 'Error de conexión. Intentá de nuevo.');
         setLoading(false);
         return;
       }
 
-      // Success — refresh server components so they pick up the new session
-      // cookie, then navigate. Reset the button state first so it can never stay
-      // frozen even if navigation stalls or bounces off the auth proxy.
+      // The browser Supabase client does not observe cookies written by the
+      // server route, so tell AuthProvider to re-read the session explicitly.
+      window.dispatchEvent(new Event(AUTH_SESSION_EVENT));
       router.refresh();
       setLoading(false);
       router.push(redirect);
@@ -57,12 +63,38 @@ function LoginForm() {
     }
   };
 
+  async function handleGoogle() {
+    setError('');
+    setOauthLoading(true);
+    try {
+      // The browser client stores the PKCE verifier in cookies; the server
+      // callback exchanges the code and writes the resulting session cookies.
+      const callbackUrl = new URL(
+        `${window.location.origin}${dashboardPath('/auth/callback')}`
+      );
+      if (redirect !== '/') callbackUrl.searchParams.set('next', redirect);
+
+      const { error: oauthError } = await getBrowserClient().auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: callbackUrl.toString() },
+      });
+      if (oauthError) {
+        setError(oauthError.message);
+        setOauthLoading(false);
+      }
+    } catch {
+      setError('Error de conexión. Intentá de nuevo.');
+      setOauthLoading(false);
+    }
+  }
+
   return (
+    <>
     <form onSubmit={handleSubmit} className="space-y-5">
-      {error && (
+      {visibleError && (
         <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
           <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-          <span>{error}</span>
+          <span>{visibleError}</span>
         </div>
       )}
 
@@ -113,6 +145,23 @@ function LoginForm() {
         )}
       </button>
     </form>
+
+    <div className="flex items-center gap-3 my-6">
+      <span className="h-px flex-1 bg-gray-200" />
+      <span className="text-xs text-gray-400">o</span>
+      <span className="h-px flex-1 bg-gray-200" />
+    </div>
+
+    <button
+      type="button"
+      onClick={handleGoogle}
+      disabled={oauthLoading || loading}
+      className="w-full py-3 border border-gray-300 bg-white text-navy font-accent font-semibold rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+    >
+      {oauthLoading && <Loader2 className="w-5 h-5 animate-spin" />}
+      Ingresar con Google
+    </button>
+    </>
   );
 }
 
