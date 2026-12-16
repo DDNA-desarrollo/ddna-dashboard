@@ -1,0 +1,9 @@
+# /home/deploy/supabase/docker/docker-compose.yml
+# services.auth.environment — only the four commented Google lines need to be
+# uncommented (existing lines 180-183). Keep the 6-space indentation.
+# GOTRUE_SITE_URL and GOTRUE_URI_ALLOW_LIST already exist at lines 138-139.
+
+GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ENABLED}
+GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_SECRET}
+GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: ${API_EXTERNAL_URL}/callback
