@@ -44,7 +44,16 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const rate = checkRateLimit(`login:${clientIp(request)}`, MAX_ATTEMPTS_PER_WINDOW, WINDOW_MS);
+  // Forwarding headers are only trustworthy when the edge is known to replace
+  // them. Without an explicit opt-in, key by normalized account email so a
+  // spoofed X-Forwarded-For cannot multiply the attempt budget. GoTrue's own
+  // protections still cover distributed attempts against many accounts.
+  const trustProxyHeaders = process.env.AUTH_TRUST_PROXY_HEADERS === 'true';
+  const account = parsed.data.email.toLowerCase();
+  const rateKey = trustProxyHeaders
+    ? `login:ip:${clientIp(request)}:account:${account}`
+    : `login:account:${account}`;
+  const rate = checkRateLimit(rateKey, MAX_ATTEMPTS_PER_WINDOW, WINDOW_MS);
   if (!rate.allowed) {
     const retryAfter = Math.ceil(rate.retryAfterMs / 1000);
     return NextResponse.json(

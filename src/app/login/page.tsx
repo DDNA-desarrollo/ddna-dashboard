@@ -69,11 +69,14 @@ function LoginForm() {
     try {
       // The browser client stores the PKCE verifier in cookies; the server
       // callback exchanges the code and writes the resulting session cookies.
+      const callbackUrl = new URL(
+        `${window.location.origin}${dashboardPath('/auth/callback')}`
+      );
+      if (redirect !== '/') callbackUrl.searchParams.set('next', redirect);
+
       const { error: oauthError } = await getBrowserClient().auth.signInWithOAuth({
         provider: 'google',
-        options: {
-          redirectTo: `${window.location.origin}${dashboardPath('/auth/callback')}`,
-        },
+        options: { redirectTo: callbackUrl.toString() },
       });
       if (oauthError) {
         setError(oauthError.message);

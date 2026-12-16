@@ -41,6 +41,17 @@ describe('login page', () => {
     });
   });
 
+  it('carries the sanitized destination through Google OAuth', () => {
+    mocks.searchParams = new URLSearchParams({ redirect: '/admin?tab=roles' });
+    render(<LoginPage />);
+    fireEvent.click(screen.getByRole('button', { name: /google/i }));
+
+    const redirectTo = mocks.signInWithOAuth.mock.calls[0][0].options.redirectTo as string;
+    const callback = new URL(redirectTo);
+    expect(callback.pathname).toBe('/observatorio/auth/callback');
+    expect(callback.searchParams.get('next')).toBe('/admin?tab=roles');
+  });
+
   it('shows a message when the OAuth callback reports a failure', () => {
     mocks.searchParams = new URLSearchParams('error=google');
     render(<LoginPage />);

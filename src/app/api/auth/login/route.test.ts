@@ -25,6 +25,7 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/observatorio');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://unit.invalid');
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'unit-public-placeholder');
+  vi.stubEnv('AUTH_TRUST_PROXY_HEADERS', '');
   mocks.checkRateLimit.mockReturnValue({ allowed: true });
   mocks.signInWithPassword.mockResolvedValue({ error: null });
   mocks.createServerClient.mockImplementation((_url: string, _key: string, options: {
@@ -60,6 +61,20 @@ describe('POST /api/auth/login', () => {
     expect(response.status).toBe(429);
     expect(response.headers.get('retry-after')).toBe('30');
     expect(mocks.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('does not let spoofed forwarding headers multiply the attempt budget', async () => {
+    await POST(request({ email: 'Victim@DDNA.gob.ar', password: 'x' }, '203.0.113.1'));
+    await POST(request({ email: 'Victim@DDNA.gob.ar', password: 'x' }, '203.0.113.2'));
+
+    const keys = mocks.checkRateLimit.mock.calls.map((call) => call[0]);
+    expect(keys).toEqual(['login:account:victim@ddna.gob.ar', 'login:account:victim@ddna.gob.ar']);
+  });
+
+  it('includes the client IP only when proxy headers are explicitly trusted', async () => {
+    vi.stubEnv('AUTH_TRUST_PROXY_HEADERS', 'true');
+    await POST(request({ email: 'a@b.co', password: 'x' }, '203.0.113.9'));
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith('login:ip:203.0.113.9:account:a@b.co', 10, 300_000);
   });
 
   it('maps invalid credentials to the Spanish user-facing message', async () => {

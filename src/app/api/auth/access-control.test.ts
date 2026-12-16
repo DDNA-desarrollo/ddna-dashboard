@@ -180,12 +180,13 @@ describe('auth proxy permission enforcement', () => {
     expect(res.headers.get('x-middleware-next')).toBe('1');
   });
 
-  it('falls back to the session check when the RBAC data cannot be read', async () => {
+  it('denies a governed path when the RBAC data cannot be read', async () => {
     mockRbacFetch({ fail: true });
 
     const res = await runProxy('/monitoreo');
 
-    expect(res.headers.get('x-middleware-next')).toBe('1');
+    expect(res.status).toBe(403);
+    expect(res.headers.get('x-middleware-next')).toBeNull();
   });
 
   it('renders the denied pathname escaped', async () => {
