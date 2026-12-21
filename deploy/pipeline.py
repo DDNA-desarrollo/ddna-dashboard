@@ -94,12 +94,19 @@ def wait(name, image, url, timeout=180):
             current = inspect(name)
             if current['Image'] != image or current['State']['Health']['Status'] != 'healthy':
                 raise RuntimeError('Container not ready')
-            for suffix in ('/', '/login', '/api/health'):
+            bodies = {}
+            for suffix in ('/', '/login', '/repositorio', '/api/health'):
                 with urllib.request.urlopen(url + suffix, timeout=8) as response:
                     if response.status != 200:
                         raise RuntimeError('HTTP not ready')
+                    bodies[suffix] = response.read()
+            health = json.loads(bodies['/api/health'])
+            if health.get('checks', {}).get('supabase') != 'connected':
+                raise RuntimeError('Supabase is not connected')
+            if name == QA and b'AMBIENTE QA' not in bodies['/login']:
+                raise RuntimeError('QA identity missing')
             return current
-        except (OSError, KeyError, RuntimeError, subprocess.CalledProcessError):
+        except (OSError, KeyError, ValueError, RuntimeError, subprocess.CalledProcessError):
             time.sleep(3)
     raise RuntimeError('Readiness timeout')
 
