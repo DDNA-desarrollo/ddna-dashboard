@@ -199,6 +199,11 @@ def promote(revision):
     source = inspect(QA)
     if receipt['status'] != 'passed' or receipt['sha'] != revision or source['Image'] != receipt['image']:
         raise RuntimeError('SHA not validated in current QA')
+    run('git', '-C', str(REPO), 'fetch', 'origin', 'main', timeout=90)
+    if subprocess.run(['git', '-C', str(REPO), 'merge-base', '--is-ancestor',
+                       revision, 'FETCH_HEAD'], stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL).returncode != 0:
+        raise RuntimeError('QA revision is not integrated in main')
     if image_revision(source['Image']) != revision:
         raise RuntimeError('QA OCI revision mismatch')
     wait(QA, source['Image'], QA_URL)
@@ -212,10 +217,17 @@ def promote(revision):
     if not archive.exists():
         if shutil.disk_usage(ROOT).free < 4 * 1024**3:
             raise RuntimeError('Require 4 GiB free for rollback archive')
-        with archive.open('wb') as destination:
-            subprocess.run(['docker', 'save', old['Image']], stdout=destination, check=True,
-                           stderr=subprocess.DEVNULL, timeout=600)
-        archive.chmod(0o600)
+        temporary = archive.with_suffix('.tar.partial')
+        try:
+            with temporary.open('wb') as destination:
+                subprocess.run(['docker', 'save', old['Image']], stdout=destination, check=True,
+                               stderr=subprocess.DEVNULL, timeout=600)
+                destination.flush()
+                os.fsync(destination.fileno())
+            temporary.chmod(0o600)
+            temporary.replace(archive)
+        finally:
+            temporary.unlink(missing_ok=True)
     changed = False
     try:
         changed = True

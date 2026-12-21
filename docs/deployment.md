@@ -15,7 +15,8 @@ comprueba que el SHA sea el tip actual de `main`, descarga esa revisión, crea
 `dashboard_qa`, espera el healthcheck y prueba las rutas HTTPS. El recibo
 `qa-passed.json` registra SHA, image ID, container ID y estado.
 
-`Promote to Production` es manual y solo acepta el SHA del recibo QA actual.
+`Promote to Production` es manual y solo acepta el SHA del recibo QA actual,
+integrado en `main`.
 El controlador compara el image ID en el recibo y el contenedor QA, su label OCI,
 salud y smoke HTTPS. Guarda la imagen productiva anterior y recrea **solo**
 `dashboard` con el **mismo image ID** de QA, sin build. Una falla recuperable
