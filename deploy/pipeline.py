@@ -40,6 +40,11 @@ def image_revision(image):
     return data['Config']['Labels'].get('org.opencontainers.image.revision')
 
 
+def image_source(image):
+    data = json.loads(run('docker', 'image', 'inspect', image))[0]
+    return data['Config']['Labels'].get('org.opencontainers.image.source')
+
+
 def protected_snapshot(excluded):
     ids = run('docker', 'ps', '-q').split()
     if not ids:
@@ -161,6 +166,8 @@ def qa(revision):
     image = run('docker', 'image', 'inspect', tag, '--format', '{{.Id}}')
     if image_revision(image) != revision:
         raise RuntimeError('OCI revision mismatch')
+    if image_source(image) != 'https://github.com/DDNA-desarrollo/ddna-dashboard':
+        raise RuntimeError('OCI source mismatch')
     previous = existing['Image'] if existing else None
     protected = protected_snapshot(QA)
     base = QA if existing else PROD
@@ -213,6 +220,8 @@ def promote(revision):
         raise RuntimeError('QA revision is not integrated in main')
     if image_revision(source['Image']) != revision:
         raise RuntimeError('QA OCI revision mismatch')
+    if image_source(source['Image']) != 'https://github.com/DDNA-desarrollo/ddna-dashboard':
+        raise RuntimeError('QA OCI source mismatch')
     wait(QA, source['Image'], QA_URL)
     old = inspect(PROD)
     protected = protected_snapshot(PROD)

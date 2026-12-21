@@ -56,8 +56,10 @@ es la aprobación operativa. En ambos entornos se guarda el mismo secreto
 dedicadas. La de QA solo permite `qa`; la de producción solo `promote` y
 `rollback`. Nunca se envían a PR ni se guardan en el repositorio. Cada public
 key se instala para `deploy` con forced command hacia `dashboard-pipeline.py`
-y `restrict` (sin port/agent/X11 forwarding). La cuenta `LautyUCC` necesita acceso admin temporal para configurar
-entornos, secretos y protección de `main`; actualmente solo tiene push.
+y `restrict` (sin port/agent/X11 forwarding). Los entornos `qa` y
+`Production` y sus secretos quedaron configurados en el repositorio
+`DDNA-desarrollo/ddna-dashboard` el 21/12/2026. `Production` exige revisión de
+`LautyUCC`; ambos entornos solo admiten `main`.
 
 Proteger `main` con PR, revisión y el check `Validate dashboard`; bloquear
 force push y borrado. Verificar primero que esos requisitos sean compatibles

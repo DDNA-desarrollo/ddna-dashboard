@@ -8,6 +8,6 @@ flujo CI → QA → promoción del mismo image ID → producción y rollback.
 se instaló. No ejecutarlos para este Dashboard. Los workflows activos nuevos
 usan `deploy/pipeline.py` en la VPS y `deploy/pipeline-client.py` en GitHub.
 
-El acceso de administrador al repositorio aún es necesario para configurar los
-entornos y secretos de GitHub y proteger `main`. Hasta entonces, la PR de la
-arquitectura permanece en borrador y no hay promoción automática habilitada.
+Los entornos y secretos están configurados en
+`DDNA-desarrollo/ddna-dashboard`. Verificar los checks de la PR y el primer
+deploy automático a QA antes de promover a producción.
