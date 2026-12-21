@@ -1,61 +1,13 @@
-# Reviewed CI/CD proposal — dashboard
+# Despliegue del Dashboard
 
-**Prepared, not installed or activated.** No production deploy/rollback is part of this PR. Original repo working trees are preserved through isolated worktrees. Pipeline:
+La guía vigente es [docs/deployment.md](../docs/deployment.md). Describe el
+flujo CI → QA → promoción del mismo image ID → producción y rollback.
 
-`PR → CI (all checks required) → main push CI success → GHCR image by full SHA/digest → manual dispatch on main → component-only deploy → readiness → automatic image rollback on failure`.
+`deploy/host/`, `deploy/gate.py`, `deploy/send.py`, `install-controller.sh` y
+`configure-github.sh` pertenecen a una propuesta histórica de GHCR que nunca
+se instaló. No ejecutarlos para este Dashboard. Los workflows activos nuevos
+usan `deploy/pipeline.py` en la VPS y `deploy/pipeline-client.py` en GitHub.
 
-## Workflows and trust boundaries
-
-- `ci.yml`: pull_request + push main; no production secrets, no environments or SSH. Final required check `Validate dashboard` is green only if every job is green. No continue-on-error, exclusions, weakened lint, baseline suppression or secret-bearing PR builds.
-- `publish.yml`: workflow_run of successful **push/main CI only**, same repository. It never consumes PR artifacts or PR code. Check out the validated head_sha and build `linux/amd64` for the VPS. Publish `ghcr.io/lucasalvador98/ddna-dashboard:<full-SHA>`; registry digests are immutable, tags identify the revision and can be rebuilt. Metadata/digest retained as an artifact for 90 days. No `latest`, no deploy trigger.
-- `deploy.yml`: only workflow_dispatch on main, selected SHA must be **current main tip**, latest CI and publication runs for that SHA must succeed. Deploy by GHCR digest. Per-repo concurrency never cancels a production release; shared VPS flock also serializes the two repositories (60s lock timeout), revalidates main after locking and after pulling, and refuses stale/out-of-order dispatches.
-- Minimum token permissions: contents read everywhere; packages write only publication, packages read and actions read only deployment. No repo PAT needed for builds. VPS pulls using the short-lived job GITHUB_TOKEN sent over restricted SSH stdin, deleted from temporary Docker config immediately; it is never persisted/logged. Publication access to a pre-existing private GHCR package still depends on its Actions repository permissions.
-- Dedicated SSH key per component, existing host ED25519 pin in `deploy/known_hosts`; user deploy / 179.199.132.207 / TCP22. No ssh-keyscan trust-on-first-use, shared personal key, runner installation or firewall changes.
-
-## Dashboard: coordination and /observatorio
-
-Read [DEPLOY_TOPOLOGY.md](../DEPLOY_TOPOLOGY.md) and [AGENTS.md](../AGENTS.md). Their rule is **prior notice to DevOps**, not a requirement for DevOps to approve every release. This implementation does not send messages or assert notice occurred. Before dispatch, the operator notifies DevOps and enters `devops_notified=true` plus the existing reference/date/channel in `devops_notice`. If either is missing/false, the job refuses to connect by SSH. Environment approvals (if added later by a responsible administrator) are separate.
-
-The image has mandatory build/runtime `NEXT_PUBLIC_BASE_PATH=/observatorio`, Node **22.23.3 Alpine**, a pinned digest, non-root Next.js standalone output and port 3000 only. No host port is published. Do not use `deploy.sh`, docker-compose.prod.yml, ETL, seed, migration or old ddna-dashboard-app-1. Private `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`, `INTERNAL_API_SECRET` remain only in existing VPS runtime env; never build args or GitHub build secrets.
-
-Actual runtime has no OCI revision and is NOT proven to be main; `ddna-dashboard:f439ea1bd9c8` is prepared, not active. Initial release needs the controlled validation below; do not infer the deployed revision from the historical checkout. Vercel is independent; GitHub cannot prove its current production-branch/publication settings. Confirm with its owner before merging if publication was re-enabled.
-
-## Receiver and rollback protections
-
-`deploy/host/deploy.py`, `healthcheck.py`, `rollback.py`, `archive.py`, `policy.py` are the reviewed replacement for the legacy receiver. Both repositories contain byte-identical copies; install once. Existing restricted keys are reused, without creation/rotation. The installer updates only their forced command paths to root-owned `/usr/local/lib/ddna-cicd/deploy.py`; it never runs Docker or restarts anything.
-
-Services are fixed: wordpress → ddna-wordpress-app; dashboard → ddna-observatorio-candidate. Use only the three active infrastructure Compose files plus a generated per-component override which pins **both currently running image IDs**, avoiding stale permanent/legacy release references. The only mutating Compose command is `up -d --no-deps --no-build --pull never <selected component>`. No checkout/pull in VPS application repos, DB import, editorial operation, upload sync or infrastructure deploy.
-
-Before recreation: 4 GiB free minimum plus sufficient space for a previous-image archive; validate image source/revision/amd64, main/checks, configured environment drift. After: mounts, networks, ports and application env stay identical; every other running container keeps ID/image/StartedAt, including MariaDB, all Supabase services, PostgreSQL, Caddy and the other frontend.
-
-Health budget: 150s, HTTP timeout 8s/request, polling 2s. WordPress requires container healthy, Home/theme and wp-login; Dashboard requires container healthy, /observatorio/, /observatorio/login, /observatorio/api/health with Supabase **connected**. Stale categories with connected backend are accepted and reported separately; HTTP200 alone is insufficient. A sibling/backend problem does not trigger WordPress rollback. Requests use the remaining readiness budget; workflow max35min, sender SSH max1800s. Image save and compression are separately bounded to180s each. Single-instance recreation has brief interruption; zero downtime is not promised.
-
-On failure/interruption, rollback ONLY selected previous image, healthcheck again; `rollback-failed` requires operator and fails Actions. JSON records in `/home/deploy/ddna-infra/cicd/v2-state/` include SHA, GHCR digest, previous ID/revision, archive and status, never credentials. Registry auth directory and runner SSH key are removed. SIGTERM/SIGHUP handled; SIGKILL/host failure cannot run automatic rollback: inspect log and use the exact previous ID. Images are never pruned by this pipeline.
-
-**Existing cron interference:** `/home/deploy/scripts/maintenance.sh` performs weekly prune, including `-af` if disk >80%. Durable app-image `docker save`+gzip checkpoints (0600) are created before recreation, checksum checked on restore; rollback reloads one if cron removed the old image. This is code-image backup only, not DB/uploads. No retention cleanup is automatic; an administrator approves archive retention/disk housekeeping separately. Daily existing backup is PostgreSQL, not proof of a current MariaDB backup.
-
-## Exact setup, after review/authorization (not executed by this PR)
-
-1. Review the PR; once checks pass, protect main with required `Validate dashboard` and one approving PR review. `deploy/configure-github.sh` defaults to dry-run; its `--apply` is the full reviewed administrative proposal. It enables Actions with official GitHub actions plus pinned Docker actions, default read token, `production` environment restricted to main, protection against deletion/force-push, and loads the existing component private SSH key **by stdin**, never into chat/files/logs. It does not rotate keys or delete old secrets. Dashboard owner/admin must run its proposal; our account lacks admin. Public repos have branch-protection/environment features; the account plan/billing/quota was not returned, so execution availability is not guaranteed by this audit.
-2. Before the first publication, Dashboard alone needs `image-build`, branch main only, variable `NEXT_PUBLIC_SUPABASE_URL=http://179.199.132.207:8000`, secret `NEXT_PUBLIC_SUPABASE_ANON_KEY` from `/home/deploy/ddna-infra/secrets/github-preview-dashboard-anon-key`; the script prepares these exactly. Keep private backend keys off GitHub. Existing production SSH key source is `/home/deploy/ddna-infra/secrets/github-preview-dashboard` → environment production secret `VPS_SSH_PRIVATE_KEY`. Known hosts is already versioned/public: no manual variable needed.
-3. An authorized VPS administrator reviews/copies **only deploy/** from this PR to a protected temporary folder and executes `sudo bash deploy/install-controller.sh --apply`. Current deploy SSH cannot sudo noninteractively. The default dry-run is safe; do not install either historical patch wholesale. All controller files are root-owned, authorized_keys preserved with a protected root backup, no key rotation or container changes. The existing legacy receiver is unchanged until that approved install.
-4. Merge CI only after review; publication runs only after successful push/main CI. A GHCR private package defaults to restricted visibility; keep it private, linked by OCI source. If the first push returns403, owner grants the linked repository write/read Actions access on that named package; do not make it public or issue a broad PAT as a workaround. Current local gh token lacks read:packages, so package existence/ACL is **not verified**, not "empty".
-5. After first publication/registry permission success, approve one controlled manual deployment. WordPress must first integrate the campaign feature changes; Dashboard must first notify DevOps. No new credentials are needed if custody of the prepared keys is approved. Do not reuse old repo VPS_SSH_KEY or personal ~/.ssh/ddna_hostinger.
-
-## Controlled test and future activation
-
-First test the receiver against a disposable isolated VPS/VM with fake data and the same project/service names. Simulate healthy candidate, broken candidate, disconnected Supabase, stale categories, registry failure, invalid digest, stale-main/out-of-order request, interruption and rollback failure. Unit tests in this PR use fake Docker/network boundaries; they are not a real production rollback test. Never substitute production as the isolated test.
-
-For the separately authorized first live dispatch, record all container IDs/images/StartedAt and HTTP baseline. Run `gh workflow run deploy.yml --repo lucasalvador98/ddna-dashboard --ref main -f revision=<CURRENT_FULL_MAIN_SHA>` plus `-f devops_notified=true -f devops_notice=<EXISTING_NOTICE_REFERENCE>`. Observe release log, OCI/source/digest, health and / endpoints; compare all protected identities and persistence. Test real rollback in isolation before any live failure injection; production rollback only for an actual failed deploy, never restore DB/uploads.
-
-Future automatic deploy is a **separate reviewed change** after each real manual component execution succeeds. Decide how prior DevOps notice will be evidenced for every Dashboard release (planned window/ticket per release); do not simply delete that gate. Keep environment/main restrictions, shared lock and rollback. No CI/CD operational claim until both real releases have been demonstrated.
-
-Official references: [GHCR permissions](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions), [registry authentication](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry), [workflow_dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
-
-### Exact operator rollback entry point (future, separately authorized)
-
-Use the protected receipt path of the active release, not an arbitrary tag: `ssh ddna-hostinger 'python3 /usr/local/lib/ddna-cicd/rollback.py --confirm /home/deploy/ddna-infra/cicd/v2-state/release-COMPONENT-TIMESTAMP.json'`. Replace only the basename with the active receipt recorded by the receiver. The script refuses a receipt whose image is not currently active, uses the shared lock, restores/reloads only the selected previous image, validates readiness/protected identities and records its result. Never restore DB/uploads as part of this command. No rollback was executed during preparation.
-
-## Preparation validation (local, not a production execution)
-
-22 controller/guard tests PASS per repository; actionlint and shellcheck PASS. WordPress amd64 image builds with Core/Elementor pins and 68 custom PHP files pass syntax. Dashboard baseline main reproduced 9 failed tests; this proposal fixes obsolete query/auth/Docker mocks and seven lint errors without weakening rules (only runtime change: two let-to-const declarations). Final 447 unit tests PASS, types/build PASS, lint 0 errors with61 pre-existing warnings. Local native arm64 standalone image/smoke validates /observatorio; local amd64 build on Apple Silicon hit QEMU segmentation fault and was cancelled. Native amd64 build is required by the PR's GitHub runner, not claimed from emulation. All build/smoke placeholders are non-production; no data operations were executed.
+El acceso de administrador al repositorio aún es necesario para configurar los
+entornos y secretos de GitHub y proteger `main`. Hasta entonces, la PR de la
+arquitectura permanece en borrador y no hay promoción automática habilitada.

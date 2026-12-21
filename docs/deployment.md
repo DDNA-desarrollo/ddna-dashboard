@@ -81,7 +81,9 @@ a la URL HTTP antigua y al controlador GHCR desactivado.
    `command="/usr/bin/python3 /home/deploy/ddna-infra/cicd/dashboard-pipeline.py promote,rollback",restrict`.
 3. Agregar solo el registro A `qa.ddna.com.ar` a la IP vigente, DNS only.
    Respaldar el Caddyfile activo, agregar la ruta QA y el bloqueo de mutaciones
-   con `deploy/Caddyfile.qa.example`, validar con `caddy validate`, recargar.
+   con `deploy/Caddyfile.qa.example`, validar con `caddy validate`. El Caddy
+   activo tiene `admin off`, por lo que `caddy reload` no funciona; reiniciar
+   solo `ddna-edge` y comprobar de inmediato WordPress y Dashboard.
    No modificar la ruta productiva ni WordPress.
 4. Ejecutar una QA manual del SHA de `main` para probar la instalación. Luego
    activar el secreto y los workflows de GitHub. El primer merge a `main`
