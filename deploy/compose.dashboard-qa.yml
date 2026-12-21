@@ -1,0 +1,19 @@
+services:
+  dashboard_qa:
+    image: ddna-dashboard:qa-placeholder
+    container_name: ddna-dashboard-qa
+    restart: unless-stopped
+    env_file: ./secrets/dashboard-qa.env
+    environment:
+      NEXT_PUBLIC_BASE_PATH: /observatorio
+      DDNA_ENV: qa
+      DDNA_QA_READ_ONLY: "true"
+      NODE_ENV: production
+    mem_limit: 1024m
+    cpus: 1.0
+    networks: [frontend]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

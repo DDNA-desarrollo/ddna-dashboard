@@ -1,0 +1,45 @@
+name: Promote to Production
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full 40-character SHA that passed QA
+        required: true
+        type: string
+      devops_notified:
+        description: DevOps received prior notice of the production promotion
+        required: true
+        type: boolean
+        default: false
+      devops_notice:
+        description: Existing notice reference, date or channel
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: dashboard-deploy
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: production
+      url: https://ddna.com.ar/observatorio/
+    steps:
+      - name: Require prior DevOps notice
+        env:
+          NOTIFIED: ${{ inputs.devops_notified }}
+          NOTICE: ${{ inputs.devops_notice }}
+        run: test "$NOTIFIED" = true && test -n "$NOTICE"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Promote exact QA image ID; automatic rollback on failure
+        env:
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.DDNA_DASHBOARD_PROD_KEY }}
+          PIPELINE_COMMAND: promote
+          PIPELINE_REVISION: ${{ inputs.revision }}
+        run: python3 deploy/pipeline-client.py

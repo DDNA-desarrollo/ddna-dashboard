@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [lint, tests, build]
+        check: [lint, tests, typecheck, build]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -39,6 +39,9 @@ jobs:
       - name: Unit tests (no production credentials)
         if: matrix.check == 'tests'
         run: npm run test:run -- --maxWorkers=2
+      - name: TypeScript
+        if: matrix.check == 'typecheck'
+        run: npx tsc --noEmit
       - name: Build, types and /observatorio image
         if: matrix.check == 'build'
         env:

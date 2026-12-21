@@ -1,0 +1,25 @@
+name: Rollback Production
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dashboard-deploy
+  cancel-in-progress: false
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://ddna.com.ar/observatorio/
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Restore last preserved production image
+        env:
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.DDNA_DASHBOARD_PROD_KEY }}
+          PIPELINE_COMMAND: rollback
+        run: python3 deploy/pipeline-client.py

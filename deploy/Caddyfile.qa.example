@@ -1,0 +1,20 @@
+# Add as an independent site block to the active Caddyfile.
+qa.ddna.com.ar {
+    header X-Robots-Tag "noindex, nofollow, noarchive"
+    @qa_write method POST PUT PATCH DELETE
+    respond @qa_write "QA read-only" 405
+    @observatorio path /observatorio /observatorio/*
+    handle @observatorio {
+        reverse_proxy dashboard_qa:3000
+    }
+    handle {
+        respond "Not Found" 404
+    }
+}
+
+# Inside the existing supabase.ddna.com.ar site, before the API handler:
+# @qa_mutation {
+#     method POST PUT PATCH DELETE
+#     header Origin https://qa.ddna.com.ar
+# }
+# respond @qa_mutation "QA read-only" 403
