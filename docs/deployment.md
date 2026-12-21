@@ -39,8 +39,10 @@ muestra una etiqueta visible. `DDNA_QA_READ_ONLY=true` bloquea POST/PUT/PATCH/
 DELETE antes de los handlers y server actions. Caddy bloquea esas operaciones
 en el host QA y también las solicitudes directas a Supabase cuyo `Origin` es
 `https://qa.ddna.com.ar`. Esto es una defensa contra escrituras accidentales,
-no una política de aislamiento de datos frente a un cliente malicioso. Algunas
-pantallas autenticadas y operaciones de edición no se pueden probar a fondo:
+no una política de aislamiento de datos frente a un cliente malicioso. El
+formulario de login se puede inspeccionar, pero iniciar sesión (POST a Auth)
+queda bloqueado. Las pantallas autenticadas y operaciones de edición no se
+pueden probar a fondo:
 un backend Supabase QA separado sería necesario para ello. No duplicar los
 contenedores de Supabase sin dimensionamiento y backups.
 
