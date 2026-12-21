@@ -24,9 +24,10 @@ bloquea operaciones mutantes; consultar las limitaciones en la guía operativa.
 
 El Dashboard productivo fue desplegado a la revisión
 `c0b5ec8fbd55f4e7ededdf62d00939090ed36def` el 21/12/2026. QA ejecuta
-actualmente una imagen de prueba previa al merge de la PR de infraestructura;
-no implica que el pipeline automático ya esté activado. La PR de CI/CD debe
-permanecer sin fusionar hasta configurar los entornos y secretos de GitHub.
+actualmente una imagen de prueba previa al merge de la PR de infraestructura.
+Los entornos y secretos de GitHub ya están configurados; el primer deploy
+automático de la revisión exacta de `main` debe validarse después del merge
+y antes de cualquier promoción a producción.
 
 ## Límites operativos
 
