@@ -36,15 +36,40 @@ QA **no recibe** service role, OpenAI ni secreto interno. Su archivo
 `secrets/dashboard-qa.env` contiene solamente la URL pública de Supabase y su
 anon key pública, tomada del runtime vigente y nunca versionada. `DDNA_ENV=qa`
 muestra una etiqueta visible. `DDNA_QA_READ_ONLY=true` bloquea POST/PUT/PATCH/
-DELETE antes de los handlers y server actions. Caddy bloquea esas operaciones
-en el host QA y también las solicitudes directas a Supabase cuyo `Origin` es
-`https://qa.ddna.com.ar`. Esto es una defensa contra escrituras accidentales,
-no una política de aislamiento de datos frente a un cliente malicioso. El
-formulario de login se puede inspeccionar, pero iniciar sesión (POST a Auth)
-queda bloqueado. Las pantallas autenticadas y operaciones de edición no se
-pueden probar a fondo:
-un backend Supabase QA separado sería necesario para ello. No duplicar los
-contenedores de Supabase sin dimensionamiento y backups.
+DELETE de la aplicación antes de los handlers y server actions. Caddy bloquea
+esas operaciones en el host QA y las solicitudes directas a Supabase cuyo
+`Origin` es `https://qa.ddna.com.ar`, salvo el endpoint exacto
+`POST /auth/v1/token` para renovar la sesión. Esto protege de escrituras
+accidentales de contenido, pero no aísla los datos frente a un cliente malicioso.
+Las operaciones de edición siguen bloqueadas.
+
+## Auth en QA y producción
+
+Ambos ambientes comparten Supabase Auth y la base de datos. Google usa un único
+callback en Supabase: `https://supabase.ddna.com.ar/auth/v1/callback`. Luego
+Supabase vuelve al `redirectTo` enviado por la aplicación. GoTrue permite ambos
+callbacks de aplicación: `https://ddna.com.ar/observatorio/auth/callback` y
+`https://qa.ddna.com.ar/observatorio/auth/callback`; `SITE_URL` permanece en
+producción como fallback.
+
+La misma imagen recibe `APP_ORIGIN` al iniciar el contenedor: producción usa
+`https://ddna.com.ar` y QA `https://qa.ddna.com.ar`. El callback y el proxy
+resuelven sus redirects con esa variable, validada contra una lista cerrada;
+no confían en un `Host` arbitrario ni en el host interno de Docker.
+`NEXT_PUBLIC_BASE_PATH=/observatorio` es igual para ambos en el build. Las
+cookies de Supabase son de host, sin `Domain=.ddna.com.ar`; las sesiones del
+navegador quedan separadas. El logout local evita revocar la sesión del otro
+ambiente.
+
+QA permite login con Google y lectura de pantallas autorizadas. El intercambio
+PKCE y la renovación de token son operaciones de Auth y no habilitan escrituras
+de datos desde QA. Probar con un usuario existente que ya tenga rol; una cuenta
+Google nueva podría crear una identidad en el Auth compartido.
+Las consultas de `settings`, `user_roles`, `role_permissions` y
+`user_permissions` en QA usan la anon key pública; sus políticas SELECT en el
+Supabase activo lo permiten. Producción conserva su cliente de servicio para
+esas consultas. Si se endurecen esas políticas, revisar esta dependencia antes
+de desplegarla a QA.
 
 ## Configuración única de GitHub
 

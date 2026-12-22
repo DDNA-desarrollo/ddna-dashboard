@@ -125,6 +125,7 @@ describe('POST /api/repositorio/chat', () => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-test-key');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://test.supabase.co');
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test-key');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
   });
 
   afterEach(() => {
@@ -293,6 +294,47 @@ describe('POST /api/repositorio/chat', () => {
     const toolMessage = messages.find(m => m.role === 'tool');
 
     expect(toolMessage?.content).toContain(marker);
+  });
+
+  it('uses the service role key when configured, as required by the RLS hardening migration', async () => {
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
+    mockCreateClient.mockReturnValue(createSupabaseMock({ data: [], error: null }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2] }] }), { status: 200 })
+      )
+    );
+    mockFetchChatCompletion
+      .mockResolvedValueOnce({
+        response: toolCallResponse('searchKnowledgeBase', { query: 'salud' }),
+        modelUsed: 'gpt-test',
+      })
+      .mockResolvedValueOnce({ response: finalTextResponse('Ok.'), modelUsed: 'gpt-test' });
+
+    const res = await postChat('salud');
+    await res.text();
+    expect(mockCreateClient).toHaveBeenCalledWith('https://test.supabase.co', 'test-service-role-key');
+  });
+
+  it('documents the pre-migration anon fallback only when no service role key is configured', async () => {
+    mockCreateClient.mockReturnValue(createSupabaseMock({ data: [], error: null }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2] }] }), { status: 200 })
+      )
+    );
+    mockFetchChatCompletion
+      .mockResolvedValueOnce({
+        response: toolCallResponse('searchKnowledgeBase', { query: 'salud' }),
+        modelUsed: 'gpt-test',
+      })
+      .mockResolvedValueOnce({ response: finalTextResponse('Ok.'), modelUsed: 'gpt-test' });
+
+    const res = await postChat('salud');
+    await res.text();
+    expect(mockCreateClient).toHaveBeenCalledWith('https://test.supabase.co', 'test-key');
   });
 
 });

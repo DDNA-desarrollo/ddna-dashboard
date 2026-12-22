@@ -7,12 +7,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { dashboardPath } from '@/lib/app-path';
+import { appOrigin } from '@/lib/app-origin';
 import { sanitizeRedirectUrl } from '@/lib/redirect';
 
 export const runtime = 'nodejs';
 
 function loginErrorResponse(request: NextRequest): NextResponse {
-  const url = new URL(dashboardPath('/login'), request.url);
+  const url = new URL(dashboardPath('/login'), appOrigin(request));
   url.searchParams.set('error', 'google');
   return NextResponse.redirect(url);
 }
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   if (!code) return loginErrorResponse(request);
 
-  const response = NextResponse.redirect(new URL(dashboardPath(next), request.url));
+  const response = NextResponse.redirect(new URL(dashboardPath(next), appOrigin(request)));
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

@@ -93,6 +93,18 @@ describe('auth proxy behind /observatorio', () => {
     expect(response.headers.get('x-middleware-next')).toBe('1');
   });
 
+  it('reads QA permissions with the anon key after authenticating the user', async () => {
+    vi.stubEnv('DDNA_QA_READ_ONLY', 'true');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
+    getUser.mockResolvedValue({ data: { user: { id: 'unit-user' } } });
+    const { authProxy } = await import('./auth-proxy');
+    const response = await authProxy(adminRequest());
+    expect(response.status).toBe(200);
+    const calls = vi.mocked(fetch).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0][1]?.headers).toMatchObject({ apikey: 'unit-public-placeholder' });
+  });
+
   it('lets the OAuth callback through to exchange its PKCE code', async () => {
     // Degraded settings protect every route: only the explicit bypass keeps
     // the callback reachable while the code is exchanged.
@@ -117,6 +129,19 @@ describe('auth proxy behind /observatorio', () => {
     const response = await authProxy(adminRequest());
     expect(response.headers.get('x-middleware-next')).toBe('1');
     expect(createServerClient).not.toHaveBeenCalled();
+  });
+
+  it('redirects to the public login origin even when the request carries an internal host', async () => {
+    vi.stubEnv('APP_ORIGIN', 'https://ddna.com.ar');
+    const { authProxy } = await import('./auth-proxy');
+    const response = await authProxy(
+      new NextRequest('https://0.0.0.0:3000/observatorio/admin', {
+        nextConfig: { basePath: '/observatorio' },
+      })
+    );
+    const location = new URL(response.headers.get('location')!);
+    expect(location.origin).toBe('https://ddna.com.ar');
+    expect(location.pathname).toBe('/observatorio/login');
   });
 
   it('preserves root deployments when no base path is configured', async () => {

@@ -28,8 +28,9 @@ let cacheTimestamp = 0;
 const CACHE_TTL = 5_000;
 
 /**
- * Read the auth settings row (key=auth) from the settings table via the
- * service_role REST client, cached in-memory for CACHE_TTL ms.
+ * Read the auth settings row (key=auth) from the settings table. QA uses its
+ * public anon key under the live SELECT policy; production uses service_role.
+ * The result is cached in-memory for CACHE_TTL ms.
  *
  * Three-state contract (an unreadable row is NOT "nothing is protected"):
  *  - Missing env vars → DEGRADED_SETTINGS (auth stays on, every route protected)
@@ -45,9 +46,10 @@ export async function getAuthSettings(): Promise<AuthSettings> {
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const readKey = process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    (process.env.DDNA_QA_READ_ONLY === 'true' ? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY : undefined);
 
-  if (!supabaseUrl || !serviceRoleKey) {
+  if (!supabaseUrl || !readKey) {
     cachedSettings = DEGRADED_SETTINGS;
     cacheTimestamp = now;
     return cachedSettings;
@@ -58,8 +60,8 @@ export async function getAuthSettings(): Promise<AuthSettings> {
       `${supabaseUrl}/rest/v1/settings?key=eq.auth&select=value`,
       {
         headers: {
-          apikey: serviceRoleKey,
-          Authorization: `Bearer ${serviceRoleKey}`,
+          apikey: readKey,
+          Authorization: `Bearer ${readKey}`,
         },
         cache: 'no-store',
       }
