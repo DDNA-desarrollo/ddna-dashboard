@@ -65,6 +65,11 @@ QA permite login con Google y lectura de pantallas autorizadas. El intercambio
 PKCE y la renovación de token son operaciones de Auth y no habilitan escrituras
 de datos desde QA. Probar con un usuario existente que ya tenga rol; una cuenta
 Google nueva podría crear una identidad en el Auth compartido.
+Las consultas de `settings`, `user_roles`, `role_permissions` y
+`user_permissions` en QA usan la anon key pública; sus políticas SELECT en el
+Supabase activo lo permiten. Producción conserva su cliente de servicio para
+esas consultas. Si se endurecen esas políticas, revisar esta dependencia antes
+de desplegarla a QA.
 
 ## Configuración única de GitHub
 

@@ -88,4 +88,15 @@ describe('getAuthSettings degradation contract', () => {
       degraded: false,
     });
   });
+
+  it('reads settings with the public key in read-only QA', async () => {
+    vi.stubEnv('DDNA_QA_READ_ONLY', 'true');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'unit-public-placeholder');
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => [VALID_ROW] });
+    vi.stubGlobal('fetch', fetchMock);
+    const { getAuthSettings } = await import('./auth-settings');
+    expect((await getAuthSettings()).degraded).toBe(false);
+    expect(fetchMock.mock.calls[0][1].headers.apikey).toBe('unit-public-placeholder');
+  });
 });

@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { getSupabaseAdminClient } from '@/lib/supabase';
+import { createClient } from '@supabase/supabase-js';
 import {
   mergePermissions,
   type PermissionsPayload,
@@ -18,6 +19,16 @@ interface GuardResult {
   authorized: boolean;
   user?: AuthUser;
   response?: NextResponse;
+}
+
+function permissionReadClient() {
+  if (process.env.DDNA_QA_READ_ONLY === 'true') {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) throw new Error('QA public Supabase configuration missing');
+    return createClient(url, key);
+  }
+  return getSupabaseAdminClient();
 }
 
 /** Build a Supabase server client from the request session cookies. */
@@ -120,7 +131,7 @@ export async function checkAdminAuth(): Promise<GuardResult> {
     }
 
     // Verify the user has admin role in user_roles
-    const adminClient = getSupabaseAdminClient();
+    const adminClient = permissionReadClient();
     const { data: userRole } = await adminClient
       .from('user_roles')
       .select('role_id, roles(name)')
@@ -169,8 +180,8 @@ export const BUILT_IN_ROLES = ['admin', 'agente', 'visor'];
  * (public.role_permissions) plus the per-user extras
  * (public.user_permissions, additive — see mergePermissions).
  *
- * Server-only: reads the RBAC tables with the service_role client, so the
- * caller must already have passed a guard (checkAuth / checkAdminAuth).
+ * Server-only: production uses service_role; read-only QA uses the anon key
+ * under the live SELECT policies. The caller must have passed an auth guard.
  *
  * Throws on a fatal read error (the caller maps it to a 500). A failure while
  * reading the extras is non-fatal: the role base is still returned with a
@@ -178,7 +189,7 @@ export const BUILT_IN_ROLES = ['admin', 'agente', 'visor'];
  * degrades to the role matrix instead of locking every user out.
  */
 export async function resolvePermissions(userId: string): Promise<PermissionsPayload> {
-  const adminClient = getSupabaseAdminClient();
+  const adminClient = permissionReadClient();
 
   const { data: roleRow, error: roleError } = await adminClient
     .from('user_roles')

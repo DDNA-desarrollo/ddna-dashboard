@@ -19,9 +19,9 @@ import {
 //      grant can_view; otherwise the request is denied with a 403 page, so
 //      hiding a screen is not cosmetic (S3).
 //
-// The permission read uses the service_role key through the Data API instead
-// of @supabase/supabase-js: the proxy runs on every navigation and only needs
-// three small reads (user_roles, role_permissions, user_permissions).
+// The permission read uses service_role in production or the anon key in
+// read-only QA (under SELECT policies). The proxy runs on every navigation
+// and only needs three small reads.
 
 interface PermissionRow {
   route: string;
@@ -37,15 +37,16 @@ interface RoleRow {
 /** Read a PostgREST path with the service key. null = could not be resolved. */
 async function fetchRbacRows<T>(path: string): Promise<T[] | null> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const readKey = process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    (process.env.DDNA_QA_READ_ONLY === 'true' ? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY : undefined);
 
-  if (!supabaseUrl || !serviceRoleKey) return null;
+  if (!supabaseUrl || !readKey) return null;
 
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
       headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
+        apikey: readKey,
+        Authorization: `Bearer ${readKey}`,
       },
       cache: 'no-store',
     });
