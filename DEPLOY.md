@@ -1,3 +1,5 @@
+> **Documento histórico.** Para la topología y el despliegue vigentes, usar [docs/deployment.md](docs/deployment.md) y [DEPLOY_TOPOLOGY.md](DEPLOY_TOPOLOGY.md). No ejecutar los comandos antiguos de este archivo.
+
 # Deployment Plan — Docker for Hostinger VPS
 
 > ⚠️ **DOCUMENTO HISTÓRICO — NO USAR COMO PROCEDIMIENTO DE DEPLOY.**

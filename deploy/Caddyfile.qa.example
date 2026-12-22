@@ -1,0 +1,31 @@
+# Add as an independent site block to the active Caddyfile.
+qa.ddna.com.ar {
+    header X-Robots-Tag "noindex, nofollow, noarchive"
+    @qa_write method POST PUT PATCH DELETE
+    respond @qa_write "QA read-only" 405
+    @observatorio path /observatorio /observatorio/*
+    handle @observatorio {
+        reverse_proxy dashboard_qa:3000
+    }
+    handle {
+        respond "Not Found" 404
+    }
+}
+
+# Inside the existing supabase.ddna.com.ar site, place the guard and handlers
+# in one `route` block so Caddy preserves this order. A standalone `respond`
+# directive can be sorted after `handle` and fail to block the write.
+# @qa_mutation {
+#     method POST PUT PATCH DELETE
+#     header Origin https://qa.ddna.com.ar
+# }
+# @dashboard_api path /rest/v1/* /auth/v1/* /storage/v1/*
+# route {
+#     respond @qa_mutation "QA read-only" 403
+#     handle @dashboard_api {
+#         reverse_proxy supabase-envoy:8000
+#     }
+#     handle {
+#         respond "Not Found" 404
+#     }
+# }

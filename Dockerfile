@@ -30,7 +30,7 @@ WORKDIR /app
 
 ARG NEXT_PUBLIC_BASE_PATH=/observatorio
 ARG SOURCE_REVISION
-LABEL org.opencontainers.image.source="https://github.com/lucasalvador98/ddna-dashboard" org.opencontainers.image.revision=$SOURCE_REVISION
+LABEL org.opencontainers.image.source="https://github.com/DDNA-desarrollo/ddna-dashboard" org.opencontainers.image.revision=$SOURCE_REVISION
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH

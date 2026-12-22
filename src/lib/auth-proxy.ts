@@ -152,6 +152,16 @@ function deniedResponse(pathname: string): NextResponse {
 export async function authProxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
 
+  // QA shares the production read API until it has an isolated backend.
+  // Reject every application mutation before route handlers or server actions run.
+  if (process.env.DDNA_QA_READ_ONLY === 'true' &&
+      !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+    return NextResponse.json(
+      { error: 'QA es de solo lectura' },
+      { status: 405, headers: { 'cache-control': 'no-store' } },
+    );
+  }
+
   if (
     pathname.startsWith('/login') ||
     pathname.startsWith('/auth/callback') ||

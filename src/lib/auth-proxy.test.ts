@@ -52,6 +52,27 @@ function requestFor(path: string) {
 }
 
 describe('auth proxy behind /observatorio', () => {
+  it('blocks QA mutations before any API route or server action', async () => {
+    vi.stubEnv('DDNA_QA_READ_ONLY', 'true');
+    const { authProxy } = await import('./auth-proxy');
+    const response = await authProxy(new NextRequest('http://localhost/observatorio/api/repositorio/upload', {
+      method: 'POST',
+      nextConfig: { basePath: '/observatorio' },
+    }));
+    expect(response.status).toBe(405);
+    expect(getAuthSettings).not.toHaveBeenCalled();
+  });
+
+  it('allows QA reads and leaves production mutations unchanged', async () => {
+    const { authProxy } = await import('./auth-proxy');
+    vi.stubEnv('DDNA_QA_READ_ONLY', 'true');
+    expect((await authProxy(requestFor('/api/health'))).status).toBe(200);
+    vi.stubEnv('DDNA_QA_READ_ONLY', 'false');
+    expect((await authProxy(new NextRequest('http://localhost/observatorio/api/repositorio/upload', {
+      method: 'POST',
+      nextConfig: { basePath: '/observatorio' },
+    }))).status).toBe(200);
+  });
   it('redirects an unauthenticated protected request to the prefixed login', async () => {
     const { authProxy } = await import('./auth-proxy');
     const response = await authProxy(adminRequest());

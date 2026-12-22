@@ -24,6 +24,11 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className="min-h-screen flex flex-col bg-background">
+        {process.env.DDNA_ENV === 'qa' && (
+          <div role="status" className="fixed bottom-3 right-3 z-[100] rounded-full border-2 border-black bg-amber-400 px-4 py-2 text-sm font-bold text-black shadow-lg">
+            AMBIENTE QA · SOLO LECTURA
+          </div>
+        )}
         <AuthProvider>
           <AppShell>{children}</AppShell>
         </AuthProvider>
