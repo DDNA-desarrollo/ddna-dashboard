@@ -20,7 +20,7 @@ Live values in `/home/deploy/supabase/docker/.env`:
 SUPABASE_PUBLIC_URL=https://supabase.ddna.com.ar
 API_EXTERNAL_URL=https://supabase.ddna.com.ar/auth/v1
 SITE_URL=https://ddna.com.ar/observatorio
-ADDITIONAL_REDIRECT_URLS=https://ddna.com.ar/observatorio/auth/callback
+ADDITIONAL_REDIRECT_URLS=https://ddna.com.ar/observatorio/auth/callback,https://qa.ddna.com.ar/observatorio/auth/callback
 GOOGLE_ENABLED=true
 GOOGLE_CLIENT_ID=<loaded from the Google JSON, not in git>
 GOOGLE_SECRET=<loaded from the Google JSON, not in git>
@@ -55,10 +55,11 @@ separate manual deploy is needed for this feature.
 
 QA lives at `https://qa.ddna.com.ar/observatorio/` in a separate container
 (`ddna-dashboard-qa`). **There is no new database**: QA shares the same
-production Supabase (`DEPLOY_TOPOLOGY.md:20`, `docs/deployment.md:5-8`). QA only
-has the public anon key, sets `DDNA_QA_READ_ONLY=true`, and Caddy blocks
-mutations and Auth POST (`docs/deployment.md:35-47`). Google login therefore
-must be validated in production.
+production Supabase. QA only has the public anon key, sets
+`DDNA_QA_READ_ONLY=true`, and Caddy blocks content mutations. The exact Auth
+token endpoint is allowed for session renewal, while both app callback URLs
+are allowed by GoTrue. Validate Google login in QA before promoting the same
+image to production. The callback origin comes from `APP_ORIGIN` at runtime.
 
 ## 4. Roles
 

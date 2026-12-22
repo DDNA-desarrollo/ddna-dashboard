@@ -120,6 +120,7 @@ describe('auth proxy behind /observatorio', () => {
   });
 
   it('redirects to the public login origin even when the request carries an internal host', async () => {
+    vi.stubEnv('APP_ORIGIN', 'https://ddna.com.ar');
     const { authProxy } = await import('./auth-proxy');
     const response = await authProxy(
       new NextRequest('https://0.0.0.0:3000/observatorio/admin', {

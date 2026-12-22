@@ -105,7 +105,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (supabase) {
       try {
-        await supabase.auth.signOut();
+        // Keep QA and production sessions independent in shared GoTrue.
+        await supabase.auth.signOut({ scope: 'local' });
       } catch (error) {
         // A failed server-side sign-out must still clear local state so the UI
         // never keeps a stale session; surface the failure for debugging.

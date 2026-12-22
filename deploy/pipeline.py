@@ -24,6 +24,8 @@ PROD = 'ddna-observatorio-candidate'
 SHA = re.compile(r'[0-9a-f]{40}\Z')
 QA_URL = 'https://qa.ddna.com.ar/observatorio'
 PROD_URL = 'https://ddna.com.ar/observatorio'
+QA_ORIGIN = 'https://qa.ddna.com.ar'
+PROD_ORIGIN = 'https://ddna.com.ar'
 
 
 def run(*args, timeout=300, cwd=None, env=None):
@@ -84,7 +86,8 @@ def compose_apply(name, service, image):
         raise ValueError('Unapproved service')
     files = compose_files(name)
     overlay = STATE / ('compose-' + service + '.json')
-    write_json(overlay, {'services': {service: {'image': image}}})
+    origin = PROD_ORIGIN if service == 'dashboard' else QA_ORIGIN
+    write_json(overlay, {'services': {service: {'image': image, 'environment': {'APP_ORIGIN': origin}}}})
     cmd = ['docker', 'compose']
     for path in dict.fromkeys([*files, overlay]):
         cmd += ['-f', str(path)]
@@ -176,7 +179,7 @@ def qa(revision):
     if qa_compose not in files:
         files.append(qa_compose)
     overlay = STATE / 'compose-dashboard_qa.json'
-    write_json(overlay, {'services': {'dashboard_qa': {'image': image},
+    write_json(overlay, {'services': {'dashboard_qa': {'image': image, 'environment': {'APP_ORIGIN': QA_ORIGIN}},
                                      'dashboard': {'image': inspect(PROD)['Image']}}})
     cmd = ['docker', 'compose']
     for path in dict.fromkeys([*files, overlay]):
@@ -194,7 +197,7 @@ def qa(revision):
     except BaseException:
         if previous:
             overlay = STATE / 'compose-dashboard_qa.json'
-            write_json(overlay, {'services': {'dashboard_qa': {'image': previous}}})
+            write_json(overlay, {'services': {'dashboard_qa': {'image': previous, 'environment': {'APP_ORIGIN': QA_ORIGIN}}}})
             run(*cmd, 'up', '-d', '--no-deps', '--no-build', '--pull', 'never', 'dashboard_qa', timeout=180)
             wait(QA, previous, QA_URL)
         raise
