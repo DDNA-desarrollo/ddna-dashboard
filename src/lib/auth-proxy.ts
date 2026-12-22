@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { sanitizeRedirectUrl } from '@/lib/redirect';
 import { getAuthSettings } from '@/lib/auth-settings';
 import { dashboardPath } from '@/lib/app-path';
+import { appOrigin } from '@/lib/app-origin';
 import {
   canAccessPath,
   isGovernedRoute,
@@ -241,7 +242,7 @@ export async function authProxy(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
 
   if (!data.user) {
-    const loginUrl = new URL(dashboardPath('/login'), request.url);
+    const loginUrl = new URL(dashboardPath('/login'), appOrigin(request));
     const originalPath = pathname + (searchParams.size > 0 ? `?${searchParams}` : '');
     loginUrl.searchParams.set('redirect', sanitizeRedirectUrl(originalPath, '/'));
     return NextResponse.redirect(loginUrl);

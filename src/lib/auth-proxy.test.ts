@@ -119,6 +119,18 @@ describe('auth proxy behind /observatorio', () => {
     expect(createServerClient).not.toHaveBeenCalled();
   });
 
+  it('redirects to the public login origin even when the request carries an internal host', async () => {
+    const { authProxy } = await import('./auth-proxy');
+    const response = await authProxy(
+      new NextRequest('https://0.0.0.0:3000/observatorio/admin', {
+        nextConfig: { basePath: '/observatorio' },
+      })
+    );
+    const location = new URL(response.headers.get('location')!);
+    expect(location.origin).toBe('https://ddna.com.ar');
+    expect(location.pathname).toBe('/observatorio/login');
+  });
+
   it('preserves root deployments when no base path is configured', async () => {
     vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '');
     vi.resetModules();

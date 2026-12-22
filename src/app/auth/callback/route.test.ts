@@ -65,6 +65,16 @@ describe('GET /auth/callback', () => {
     expect(response.headers.getSetCookie()).toEqual([]);
   });
 
+  it('builds the success redirect on the public origin even when the request carries an internal host', async () => {
+    const internal = new NextRequest('https://0.0.0.0:3000/observatorio/auth/callback?code=unit-code&next=%2Fadmin', {
+      nextConfig: { basePath: '/observatorio' },
+    });
+    const response = await GET(internal);
+    const location = new URL(response.headers.get('location')!);
+    expect(location.origin).toBe('https://ddna.com.ar');
+    expect(location.pathname).toBe('/observatorio/admin');
+  });
+
   it('redirects to login when no code is present', async () => {
     const response = await GET(callbackRequest('?error=access_denied'));
     expect(new URL(response.headers.get('location')!).pathname).toBe('/observatorio/login');
