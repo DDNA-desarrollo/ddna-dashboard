@@ -56,7 +56,14 @@ describe('SOURCE_CATALOG', () => {
     expect(indec?.descripcion).toContain('22');
 
     expect(SOURCE_CATALOG.filter((resource) => resource.acceso === 'api').map((resource) => resource.id)).toEqual(
-      expect.arrayContaining(['indec-series', 'ckan-nacional', 'ckan-cba', 'georef']),
+      expect.arrayContaining(['indec-series', 'ckan-nacional', 'georef']),
+    );
+    expect(SOURCE_CATALOG.find((resource) => resource.id === 'ckan-cba')?.estado).toBe('pendiente');
+    expect(SOURCE_CATALOG.find((resource) => resource.id === 'aprender')?.url).toBe(
+      'https://datos.gob.ar/dataset/aprender-2023',
+    );
+    expect(SOURCE_CATALOG.find((resource) => resource.id === 'dge-cordoba')?.url).toBe(
+      'https://estadistica.cba.gov.ar/',
     );
     const poblaciones = SOURCE_CATALOG.find((resource) => resource.id === 'conicet-tiles');
     expect(poblaciones?.acceso).toBe('web_scraping');

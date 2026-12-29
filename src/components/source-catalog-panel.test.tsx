@@ -93,7 +93,8 @@ describe('SourceCatalogPanel', () => {
     render(<SourceCatalogPanel resources={resources} />);
 
     expect(screen.getByRole('heading', { name: 'Listado de recursos de datos' })).toBeInTheDocument();
-    expect(screen.getByText(/Las etiquetas heredadas no representan fuentes activas/i)).toBeInTheDocument();
+    expect(screen.getByText('senaf', { selector: 'strong' })).toBeInTheDocument();
+    expect(screen.getByText(/es heredada: los datos que se muestran provienen de otras fuentes/i)).toBeInTheDocument();
 
     const summary = screen.getByLabelText('Resumen del catálogo');
     const expectedChips: Array<[string, string]> = [
@@ -135,7 +136,7 @@ describe('SourceCatalogPanel', () => {
     expect(screen.queryByText('INDEC Series')).not.toBeInTheDocument();
     const scrapingRow = screen.getByText('Hechos Vitales DGE').closest('tr');
     expect(scrapingRow).not.toBeNull();
-    expect(within(scrapingRow as HTMLTableRowElement).getByText('Scraping')).toHaveClass('bg-amber-100');
+    expect(within(scrapingRow as HTMLTableRowElement).getByText('Web / scraping')).toHaveClass('bg-amber-100');
 
     fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
     fireEvent.change(screen.getByLabelText('Filtrar por categoría'), { target: { value: 'educacion' } });

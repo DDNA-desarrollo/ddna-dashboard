@@ -18,7 +18,7 @@ const accessLabels: Record<CatalogAcceso, string> = {
   archivo_local: 'Archivo local',
   derivado: 'Derivado',
   manual: 'Manual',
-  web_scraping: 'Scraping',
+  web_scraping: 'Web / scraping',
 };
 
 const accessBadgeClasses: Record<CatalogAcceso, string> = {
@@ -127,8 +127,8 @@ export function SourceCatalogPanel({ resources = SOURCE_CATALOG }: SourceCatalog
         </h2>
         <p className="mt-2 max-w-5xl text-sm leading-6 text-text-primary">
           Buscá y clasificá APIs abiertas, descargas, archivos locales, indicadores derivados,
-          cargas manuales y portales que requieren scraping. Las etiquetas heredadas no representan
-          fuentes activas.
+          cargas manuales y portales que requieren scraping. La etiqueta <strong>senaf</strong> es
+          heredada: los datos que se muestran provienen de otras fuentes.
         </p>
       </div>
 
