@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { ChartCard } from '@/components/charts/chart-card';
+import { SourceCatalogPanel } from '@/components/source-catalog-panel';
 import { PageError } from '@/components/page-error';
 import { PageLoading } from '@/components/page-loading';
 import type { FuenteDato, CategoriaIndicador } from '@/lib/supabase';
@@ -117,7 +118,7 @@ export function FuentesClient({
   initialError,
   initialLastFetch,
 }: FuentesClientProps) {
-  const [activeTab, setActiveTab] = useState<'fuentes' | 'apis'>('fuentes');
+  const [activeTab, setActiveTab] = useState<'fuentes' | 'apis' | 'recursos'>('fuentes');
 
   const [fuentes, setFuentes] = useState<FuenteDato[]>(initialFuentes);
   const [isLoading, setIsLoading] = useState(false);
@@ -240,6 +241,17 @@ export function FuentesClient({
             )}
           >
             APIs Externas
+          </button>
+          <button
+            onClick={() => setActiveTab('recursos')}
+            className={clsx(
+              'px-4 py-3 font-accent text-sm border-b-2 transition-colors',
+              activeTab === 'recursos'
+                ? 'border-orange text-orange'
+                : 'border-transparent text-text-primary hover:text-navy'
+            )}
+          >
+            Recursos
           </button>
         </nav>
       </div>
@@ -539,7 +551,7 @@ export function FuentesClient({
         </div>
       )}
 
-
+      {activeTab === 'recursos' && <SourceCatalogPanel />}
     </div>
   );
 }
